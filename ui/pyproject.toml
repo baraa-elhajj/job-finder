@@ -1,0 +1,27 @@
+[project]
+name = "job-finder-ui"
+version = "0.1.0"
+description = "A local web UI for job-finder: search LinkedIn, Indeed, Glassdoor and regional job boards from your browser"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "job-finder>=2.0.0",
+    "starlette>=0.40",
+    "uvicorn>=0.30",
+]
+
+[project.scripts]
+job-finder-ui = "job_finder_ui.__main__:main"
+
+[tool.uv.sources]
+# In the repository's uv workspace, use the job-finder next door, not PyPI.
+job-finder = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["job_finder_ui"]
+# The built page is git-ignored; ship it anyway.
+artifacts = ["job_finder_ui/static/**"]
