@@ -94,7 +94,10 @@ def test_load_applies_defaults_under_each_search(tmp_path: Path) -> None:
             "search a.locaton: Extra inputs are not permitted",
         ),
         ('[[search]]\nname = "a b"', "search a b.name: String should match pattern"),
-        ('[[search]]\nname = "a"\ncountry = "atlantis"', "search a.country"),
+        (
+            '[[search]]\nname = "a"\ncountry = "LB"',
+            "search a.country: 'LB' isn't a country Indeed or Glassdoor has a site for.",
+        ),
         ('[[search]]\nname = "a"\n[[search]]\nname = "a"', "two searches are named a"),
         ("[defaults]\nhours_old = 24", "search: Field required"),
         ('[[search]]\nname = "a"\nsite = "monster"', "search a.site: Input should be"),

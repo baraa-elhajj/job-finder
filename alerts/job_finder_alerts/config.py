@@ -125,5 +125,12 @@ def _explain(error: ValidationError, data: dict[str, Any]) -> str:
             name = search.get("name") if isinstance(search, dict) else None
             where = [f"search {name or where[1] + 1}", *where[2:]]
         place = ".".join(map(str, where))
-        messages.append(f"{place}: {problem['msg']}" if place else problem["msg"])
+        message = problem["msg"]
+        if where[-1:] == ["country"] and problem["type"] == "enum":
+            # the 60 countries Indeed has sites for; LinkedIn doesn't use it at all
+            message = (
+                f"{problem['input']!r} isn't a country Indeed or Glassdoor has a site for."
+                " LinkedIn doesn't need it: leave it out and put the country in location"
+            )
+        messages.append(f"{place}: {message}" if place else message)
     return "; ".join(messages)

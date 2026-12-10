@@ -2,7 +2,6 @@
 # Run `uv run job-alerts --dry-run` after editing to check the file and see the messages.
 
 [defaults]                # applies to every search; a search can override any of them
-country = "LB"            # LinkedIn uses it only to guess a US salary from the description (country = "usa")
 hours_old = 36            # more than 24 h, because GitHub's cron can start late; already-sent jobs aren't repeated
 results_wanted = 50       # cards scanned per search (10 per page, 3–7 s apart)
 max_jobs = 20             # most jobs sent per search per day: the newest (each one is a job page and an LLM call)
