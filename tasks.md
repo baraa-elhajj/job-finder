@@ -141,7 +141,7 @@ Acme GmbH · Berlin, Germany · posted 2026-12-08
 
 ## Phase 3: filters file (`alerts.toml`, repo root)
 
-- [ ] **3.1 Write an example file** for you to edit:
+- [x] **3.1 Write an example file** for you to edit:
 
 ```toml
 [defaults]                # applies to every search; a search can override any of them
@@ -160,6 +160,13 @@ job_type = "fulltime"
 exclude_title = ["senior", "lead", "intern"]
 exclude_company = ["Some Agency"]
 ```
+
+  Done: `alerts.toml`, with comments on every option. Changes from the sketch above:
+  - `country = "germany"`, as the example search is in Berlin. With `usa`, LinkedIn would guess a US salary from the
+    description.
+  - No `is_remote` or `job_type`: LinkedIn ignores them (checked in 1.4), and they'd log a warning every day.
+  - A second search and the `[llm]` models are shown commented out.
+  - A new test loads the repo's `alerts.toml`, so a broken edit fails `pytest` (130 tests).
 
 ## Phase 4: GitHub Actions workflow (`.github/workflows/job-alerts.yml`)
 

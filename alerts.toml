@@ -1,0 +1,31 @@
+# Daily job alerts: the searches the job-alerts workflow runs, each sent to Telegram.
+# Run `uv run job-alerts --dry-run` after editing to check the file and see the messages.
+
+[defaults]                # applies to every search; a search can override any of them
+country = "LB"            # LinkedIn uses it only to guess a US salary from the description (country = "usa")
+hours_old = 36            # more than 24 h, because GitHub's cron can start late; already-sent jobs aren't repeated
+results_wanted = 50       # cards scanned per search (10 per page, 3–7 s apart)
+max_jobs = 20             # most jobs sent per search per day: the newest (each one is a job page and an LLM call)
+
+[[search]]
+name = "developer_lebanon"    # shown as #developer_lebanon; letters, digits and _ only
+search_term = "developer"
+location = "LB"
+# distance = 25               # miles around the location
+# exclude_title = ["senior", "lead", "intern"]   # left out when the title contains any of these (any case)
+# exclude_company = ["Some Agency"]              # left out when the company contains any of these
+
+# More searches: copy the block above and give it its own name.
+# [[search]]
+# name = "data_germany"
+# search_term = "data engineer"
+# location = "Germany"
+# easy_apply = true                 # only jobs you can apply to on LinkedIn
+# linkedin_company_ids = [1035]     # only these companies: the f_C= numbers in a LinkedIn jobs URL filtered by company
+#
+# is_remote and job_type aren't available: LinkedIn ignores them (with a warning in the log).
+
+# The models that write the summaries: Gemini first, then Groq. Change them here if one is retired.
+# [llm]
+# gemini_model = "gemini-3.5-flash-lite"
+# groq_model = "openai/gpt-oss-20b"

@@ -112,6 +112,12 @@ def test_load_missing_file(tmp_path: Path) -> None:
         load(tmp_path / "missing.toml")
 
 
+def test_the_repo_alerts_toml_is_valid() -> None:
+    config = load(Path(__file__).parent.parent / "alerts.toml")
+    for search in config.search:
+        search.scraper_input()
+
+
 def test_search_options_for_the_board() -> None:
     search = Search(name="a", search_term="python", max_jobs=3, exclude_title=["x"])
     scraper_input = search.scraper_input(["http://proxy:8080"])
