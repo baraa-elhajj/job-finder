@@ -4,15 +4,11 @@ version = "0.1.0"
 description = "Daily job alerts: search with job-finder, summarize each new job with an LLM, send it to Telegram"
 requires-python = ">=3.11"
 dependencies = [
-    "job-finder>=2.0.0",
+  "job-finder>=2.0.0",
 ]
 
 [project.scripts]
 job-alerts = "job_finder_alerts.__main__:main"
-
-[tool.uv.sources]
-# In the repository's uv workspace, use the job-finder next door, not PyPI.
-job-finder = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]
@@ -20,3 +16,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["job_finder_alerts"]
+
+[tool.uv.sources]
+# In the repository's uv workspace, use the job-finder next door, not PyPI.
+job-finder = { workspace = true }
