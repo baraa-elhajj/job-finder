@@ -4,6 +4,15 @@ from job_finder.model import CompensationInterval
 
 jobs_per_page = 10
 max_results = 1000
+
+search_delay = (3, 7)
+"""Seconds to wait between search pages: a random number in this range."""
+detail_delay = (2, 5)
+"""Seconds to wait between job pages: a random number in this range."""
+retry_waits = (30, 60, 120)
+"""Seconds to wait before each retry after a 429; LinkedIn sends no Retry-After."""
+max_retry_after = 300
+"""The longest Retry-After to honour, so a run can't stall for hours."""
 empty_page = "<!DOCTYPE html>\n\n<!---->"
 
 headers = {

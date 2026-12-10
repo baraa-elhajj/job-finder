@@ -4,23 +4,30 @@ import random
 import re
 import time
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, datetime, timezone
+from email.utils import parsedate_to_datetime
+from typing import Any
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
 from bs4.element import Tag
+from curl_cffi import requests as curl_requests
 
 from job_finder.linkedin.constant import (
     currencies,
+    detail_delay,
     empty_page,
     headers,
     hourly_threshold,
     jobs_per_page,
     lower_limit,
     max_results,
+    max_retry_after,
     monthly_threshold,
     pay_intervals,
+    retry_waits,
     salary_range,
+    search_delay,
     upper_limit,
 )
 from job_finder.linkedin.util import criteria, is_job_remote, parse_location
@@ -45,12 +52,35 @@ from job_finder.util import (
 )
 
 
+class RateLimited(ValueError):
+    """LinkedIn still answers 429 (too many requests) after every retry."""
+
+
+def retry_after(response: curl_requests.Response) -> float | None:
+    """The seconds a 429's Retry-After asks for (a number or an HTTP date), at most
+    ``max_retry_after``; None when there is none."""
+    value = response.headers.get("retry-after")
+    if not value:
+        return None
+    try:
+        seconds = float(value)
+    except ValueError:
+        try:
+            when = parsedate_to_datetime(value)
+        except (TypeError, ValueError):
+            return None
+        seconds = (when - datetime.now(timezone.utc)).total_seconds()
+    return min(max(seconds, 0), max_retry_after) or None
+
+
 class LinkedIn(Scraper[tuple[str, Tag]]):
     site = Site.LINKEDIN
     label = "LinkedIn"
 
     base_url = "https://www.linkedin.com"
-    delay = (3, 7)
+    search_delay = search_delay
+    detail_delay = detail_delay
+    retry_waits = retry_waits
     pages_from_offset = True
 
     def pages(self, scraper_input: ScraperInput) -> Iterator[Page[tuple[str, Tag]]]:
@@ -59,6 +89,7 @@ class LinkedIn(Scraper[tuple[str, Tag]]):
             scraper_input,
             headers,
         )
+        self.fetched_details = False
         for name in ("is_remote", "job_type"):
             if getattr(scraper_input, name):
                 self.warn(f"{name} isn't supported, ignoring it")
@@ -66,12 +97,11 @@ class LinkedIn(Scraper[tuple[str, Tag]]):
         start = scraper_input.offset
         while start < max_results:
             if start > scraper_input.offset:
-                time.sleep(random.uniform(*self.delay))
-            response = self.session.get(
+                time.sleep(random.uniform(*self.search_delay))
+            response = self._get(
                 f"{self.base_url}/jobs-guest/jobs/api/seeMoreJobPostings/search",
                 params={**params, "start": start},
             )
-            check_status(response)
             soup = BeautifulSoup(response.text, "html.parser")
             job_cards = soup.find_all(class_="base-search-card")
             if not job_cards:
@@ -90,6 +120,27 @@ class LinkedIn(Scraper[tuple[str, Tag]]):
             if len(job_cards) < jobs_per_page:
                 return
             start += jobs_per_page
+
+    def _get(self, url: str, **kwargs: Any) -> curl_requests.Response:  # noqa: ANN401
+        """GET, waiting and retrying while LinkedIn answers 429 (too many requests).
+
+        :raises RateLimited: still 429 after every wait in ``retry_waits``
+        :raises ValueError: any other status but 200
+        """
+        for wait in (*self.retry_waits, None):
+            response = self.session.get(url, **kwargs)
+            if response.status_code != 429:
+                break
+            if wait is None:
+                raise RateLimited(
+                    f"response status code 429 after {len(self.retry_waits)} retries"
+                    " (blocked: use a proxy)"
+                )
+            seconds = retry_after(response) or wait
+            self.log.warning(f"rate limited (429), retrying in {seconds:g}s")
+            time.sleep(seconds)
+        check_status(response)
+        return response
 
     def _search_params(self) -> dict[str, str | int]:
         scraper_input = self.scraper_input
@@ -128,9 +179,6 @@ class LinkedIn(Scraper[tuple[str, Tag]]):
             )
         except (TypeError, KeyError, ValueError):
             date_posted = None
-        job_details = (
-            self._fetch_details(job_id) if self.scraper_input.fetch_description else {}
-        )
 
         return JobPost(
             id=f"li-{job_id}",
@@ -143,7 +191,26 @@ class LinkedIn(Scraper[tuple[str, Tag]]):
             is_remote=is_job_remote(title, location),
             date_posted=date_posted,
             job_url=f"{self.base_url}/jobs/view/{job_id}",
-        ).model_copy(update=job_details)
+        )
+
+    def add_details(self, jobs: list[JobPost]) -> list[JobPost]:
+        """The jobs with what their job pages add: description, pay, logo and criteria.
+
+        Waits ``detail_delay`` before each job page but the first. When LinkedIn keeps
+        answering 429, the jobs left keep only what the search gave.
+        """
+        detailed: list[JobPost] = []
+        for index, job in enumerate(jobs):
+            if self.fetched_details:
+                time.sleep(random.uniform(*self.detail_delay))
+            self.fetched_details = True
+            try:
+                details = self._fetch_details((job.id or "").removeprefix("li-"))
+            except RateLimited as e:
+                self.warn(f"no job pages for the last {len(jobs) - index} jobs: {e}")
+                return detailed + jobs[index:]
+            detailed.append(job.model_copy(update=details))
+        return detailed
 
     @staticmethod
     def _parse_salary(text: str) -> Compensation:
@@ -191,10 +258,13 @@ class LinkedIn(Scraper[tuple[str, Tag]]):
     def _fetch_details(self, job_id: str) -> dict[str, object]:
         """
         The job page's description, pay, logo and criteria; empty when the page can't be read
+
+        :raises RateLimited: LinkedIn still answers 429 after every retry
         """
         try:
-            response = self.session.get(f"{self.base_url}/jobs/view/{job_id}")
-            check_status(response)
+            response = self._get(f"{self.base_url}/jobs/view/{job_id}")
+        except RateLimited:
+            raise
         except Exception as e:
             self.warn(f"job {job_id}: {e}")
             return {}
