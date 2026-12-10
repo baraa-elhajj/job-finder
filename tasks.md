@@ -52,28 +52,30 @@ Telegram as its own message. Each message has the job's details, a short LLM sum
 
 ## Phase 2: the alerts package (`alerts/`, package `job_finder_alerts`, command `job-alerts`)
 
-- [ ] **2.1 Package setup,** wired up like `ui/`:
+- [x] **2.1 Package setup,** wired up like `ui/`:
   - an `alerts/pyproject.toml`;
   - in the root `pyproject.toml`: a workspace member and source, an `alerts` dependency group, mypy `files`, and ruff
     `known-first-party`.
   
   No new dependencies: HTTP uses `job_finder.util.Session(impersonate=None)`, TOML uses the standard `tomllib`, and
   checking uses pydantic.
-- [ ] **2.2 `config.py`:**
+- [x] **2.2 `config.py`:**
   - pydantic models for `alerts.toml`: `[defaults]` plus a list of `[[search]]` entries;
   - `extra="forbid"`, so a typo gives a clear error;
   - search fields keep `ScraperInput`'s names and are checked through `job_finder.search.validate()`;
   - alerts-only fields: `name`, `site` (default `linkedin`), `max_jobs`, `exclude_title`, `exclude_company`.
-- [ ] **2.3 `state.py`:** the jobs already sent:
+- [x] **2.3 `state.py`:** the jobs already sent:
   - stored as `{job_id: first_sent_date}` in a JSON file;
   - entries older than 60 days are dropped;
   - saved after every sent message, so a crash halfway doesn't send the same jobs again.
-- [ ] **2.4 `summarize.py`:**
+- [x] **2.4 `summarize.py`:**
   - One OpenAI-compatible `chat/completions` call, set up per provider:
-    - Gemini: `https://generativelanguage.googleapis.com/v1beta/openai/`, default model `gemini-2.5-flash-lite`;
-    - Groq: `https://api.groq.com/openai/v1/`, default model `llama-3.1-8b-instant`.
+    - Gemini: `https://generativelanguage.googleapis.com/v1beta/openai/`, default model `gemini-3.5-flash-lite`;
+    - Groq: `https://api.groq.com/openai/v1/`, default model `openai/gpt-oss-20b`.
     
-    Check both model names are still current when implementing. The model can be changed in `alerts.toml`.
+    **Changed from the plan:** `gemini-2.5-flash-lite` is reportedly being retired and Llama 3.1 8B is reportedly
+    gone from Groq's free tier, so the defaults changed. These names come from third-party reports, not Google's or
+    Groq's own pages. Confirm them with real keys in 5.3. Either model can be changed in `alerts.toml` under `[llm]`.
   - Tries providers in order and skips any without an API key. If all fail, it uses the first ~500 characters of the
     plain-text description.
   - The prompt asks for 4–6 short plain-text bullets:
@@ -85,12 +87,12 @@ Telegram as its own message. Each message has the job's details, a short LLM sum
     
     The description is capped at about 8,000 characters going in.
   - Waits about 4 s between calls, to stay under Gemini's free per-minute limit.
-- [ ] **2.5 `telegram.py`:**
+- [x] **2.5 `telegram.py`:**
   - `sendMessage` with `parse_mode=HTML`, link previews off, and an inline "Open on LinkedIn" URL button;
   - every field is HTML-escaped, and each message is kept under Telegram's 4,096-character limit;
   - about 1 message per second, honouring Telegram's `retry_after` on 429;
   - also used to report a failed search.
-- [ ] **2.6 `__main__.py`:** `job-alerts [--config alerts.toml] [--state PATH] [--dry-run] [--chat-id]`
+- [x] **2.6 `__main__.py`:** `job-alerts [--config alerts.toml] [--state PATH] [--dry-run] [--chat-id]`
   - For each search, in order:
     1. Search LinkedIn without descriptions, getting cards only.
     2. Drop jobs already sent.
@@ -103,13 +105,26 @@ Telegram as its own message. Each message has the job's details, a short LLM sum
   - If a search fails (blocked, for example), you get a Telegram message and the command exits 1, so GitHub marks the
     run as failed.
   - If nothing is new, nothing is sent.
-- [ ] **2.7 Tests:**
+
+  **Built as:** the command line is in `__main__.py`, the run is in `run.py`, and the message text is in
+  `message.py`. A job page is fetched only for jobs that will be sent.
+
+  **Live dry run** (one Berlin search, `max_jobs = 2`, no LLM keys, so excerpts):
+  - it scanned 20 jobs, dropped "senior" and "lead" titles, fetched 2 job pages and printed 2 messages;
+  - it saved no state;
+  - it took 3 min 48 s because LinkedIn answered 429 five times, and every retry worked.
+  
+  It also showed "Berlin, Berlin, Germany" as a location, so repeated place names are now dropped. The real LLM
+  calls and a real Telegram send are still untested (no keys yet): 5.3 and 5.4.
+- [x] **2.7 Tests:**
   - config errors;
   - exclude filters and the `max_jobs` cap;
   - state pruning and saving after each send;
   - the summary fallback (Gemini fails → Groq → excerpt) with a fake HTTP layer;
   - HTML escaping and the message length limit;
   - a whole run with the existing fake-board fixture (`tests/conftest.py`) and a fake Telegram.
+
+  39 tests in `tests/test_alerts.py`, 129 tests in total; ruff and mypy pass.
 
 **Message layout:**
 ```

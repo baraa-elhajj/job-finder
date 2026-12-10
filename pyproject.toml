@@ -42,7 +42,7 @@ job-finder = "job_finder.cli:main"
 packages = ["job_finder"]
 
 [tool.hatch.build.targets.sdist]
-# Only the library: leave out ui/ (its own package), lock files and tool folders.
+# Only the library: leave out ui/ and alerts/ (their own packages), lock files and tool folders.
 include = ["/job_finder", "/README.md"]
 
 [dependency-groups]
@@ -54,16 +54,18 @@ dev = [
     "httpx2==2.18.1",
 ]
 ui = ["job-finder-ui"]
+alerts = ["job-finder-alerts"]
 
 [tool.uv]
-# `uv sync` and `uv run` install the web UI alongside job-finder.
-default-groups = ["dev", "ui"]
+# `uv sync` and `uv run` install the web UI and the alerts alongside job-finder.
+default-groups = ["dev", "ui", "alerts"]
 
 [tool.uv.workspace]
-members = ["ui"]
+members = ["ui", "alerts"]
 
 [tool.uv.sources]
 job-finder-ui = { workspace = true }
+job-finder-alerts = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -75,10 +77,10 @@ line-length = 88
 select = ["E4", "E7", "E9", "F", "I", "B", "ANN401"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["job_finder", "job_finder_ui", "tests"]
+known-first-party = ["job_finder", "job_finder_ui", "job_finder_alerts", "tests"]
 
 [tool.mypy]
 strict = true
 python_version = "3.11"
-files = ["job_finder", "ui/job_finder_ui"]
+files = ["job_finder", "ui/job_finder_ui", "alerts/job_finder_alerts"]
 untyped_calls_exclude = ["curl_cffi.requests.models.Response.json"]

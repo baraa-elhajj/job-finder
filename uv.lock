@@ -22,6 +22,7 @@ resolution-markers = [
 [manifest]
 members = [
     "job-finder",
+    "job-finder-alerts",
     "job-finder-ui",
 ]
 
@@ -362,7 +363,7 @@ wheels = [
 name = "job-finder"
 version = "2.0.0"
 source = { editable = "." }
-default-groups = ["dev", "ui"]
+default-groups = ["alerts", "dev", "ui"]
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "curl-cffi" },
@@ -372,6 +373,9 @@ dependencies = [
 ]
 
 [package.dev-dependencies]
+alerts = [
+    { name = "job-finder-alerts" },
+]
 dev = [
     { name = "httpx2" },
     { name = "mypy" },
@@ -393,6 +397,7 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
+alerts = [{ name = "job-finder-alerts", editable = "alerts" }]
 dev = [
     { name = "httpx2", specifier = "==2.18.1" },
     { name = "mypy", specifier = "==2.4.0" },
@@ -401,6 +406,17 @@ dev = [
     { name = "ruff", specifier = "==0.16.10" },
 ]
 ui = [{ name = "job-finder-ui", editable = "ui" }]
+
+[[package]]
+name = "job-finder-alerts"
+version = "0.1.0"
+source = { editable = "alerts" }
+dependencies = [
+    { name = "job-finder" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "job-finder", editable = "." }]
 
 [[package]]
 name = "job-finder-ui"
