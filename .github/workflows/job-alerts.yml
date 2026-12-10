@@ -1,0 +1,65 @@
+name: Job alerts
+
+# Each day, search for the jobs in alerts.toml and send the new ones to Telegram, one message per job.
+
+on:
+  schedule:
+    # Every day at 11:07 UTC
+    - cron: "7 11 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the messages in the log instead of sending them
+        type: boolean
+        default: false
+
+# One run at a time: two at once would send the same jobs twice.
+concurrency:
+  group: job-alerts
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  alerts:
+    runs-on: ubuntu-latest
+    # LinkedIn's 429s are retried after 30, 60 and 120 s, so a run can take a while.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.12"
+
+      # The jobs already sent, kept between runs in the Actions cache: each run saves a new copy.
+      - name: Restore the jobs already sent
+        uses: actions/cache/restore@v6
+        with:
+          path: .job-alerts
+          key: job-alerts-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: job-alerts-state-
+
+      - name: Search and send
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          LINKEDIN_PROXY: ${{ secrets.LINKEDIN_PROXY }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=()
+          if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
+          # Only the alerts package and the library, as locked in uv.lock: not the UI or the dev tools.
+          uv run --locked --no-default-groups --package job-finder-alerts job-alerts "${args[@]}"
+
+      # Even when a search failed or the run timed out, so the jobs sent so far aren't sent again.
+      # A dry run remembers nothing, so there's nothing to save.
+      - name: Save the jobs already sent
+        if: always() && !inputs.dry_run
+        uses: actions/cache/save@v6
+        with:
+          path: .job-alerts
+          key: job-alerts-state-${{ github.run_id }}-${{ github.run_attempt }}

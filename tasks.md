@@ -170,19 +170,28 @@ exclude_company = ["Some Agency"]
 
 ## Phase 4: GitHub Actions workflow (`.github/workflows/job-alerts.yml`)
 
-- [ ] **4.1 Triggers:** `schedule: cron "0 6 * * *"`, in UTC (you pick the time), and a manual
+- [x] **4.1 Triggers:** `schedule: cron "0 6 * * *"`, in UTC (you pick the time), and a manual
   `workflow_dispatch` with a `dry_run` input.
-- [ ] **4.2 Run settings:** `concurrency: job-alerts`, `timeout-minutes: 30`, `permissions: contents: read`.
-- [ ] **4.3 Steps:**
+- [x] **4.2 Run settings:** `concurrency: job-alerts`, `timeout-minutes: 30`, `permissions: contents: read`.
+- [x] **4.3 Steps:**
   1. Check out the repo.
   2. Set up uv with `astral-sh/setup-uv`, using the action's current major version.
   3. Restore the state with `actions/cache/restore`, key prefix `job-alerts-state-`.
   4. Run `job-alerts`, installing only what the alerts package needs.
   5. Save the state with `actions/cache/save`, key `job-alerts-state-${{ github.run_id }}`, and `if: always()`, so
      it's kept even when a search failed.
-- [ ] **4.4 Secrets:** `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `GEMINI_API_KEY`, `GROQ_API_KEY`, and an optional
+- [x] **4.4 Secrets:** `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `GEMINI_API_KEY`, `GROQ_API_KEY`, and an optional
   `LINKEDIN_PROXY` passed as `proxies`.
-- [ ] **4.5 Lint the workflow** with `actionlint`, if it's available.
+- [x] **4.5 Lint the workflow** with `actionlint`, if it's available.
+
+  Done in `.github/workflows/job-alerts.yml`. Details:
+  - Action versions are the current majors: `actions/checkout@v7`, `astral-sh/setup-uv@v10` and `actions/cache@v6`.
+    Python 3.12 is pinned.
+  - The run is `uv run --locked --no-default-groups --package job-finder-alerts job-alerts`. That installs only the
+    library and the alerts package, as locked in `uv.lock` (checked: no UI or dev tools).
+  - The cache key also has `github.run_attempt`, so re-running a failed run can still save its state.
+  - A dry run doesn't save the state, since it remembers nothing.
+  - On a schedule `dry_run` is empty, which counts as a real run.
 
 If the cache is ever lost (GitHub evicts it after 7 days unused; daily runs keep it alive), the worst case is one
 day of repeats within the `hours_old` window.
