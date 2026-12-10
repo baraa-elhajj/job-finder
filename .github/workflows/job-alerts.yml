@@ -29,7 +29,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v10
+      # setup-uv has no major-version tags (v10) since v8: pin the full version
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.12"
 

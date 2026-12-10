@@ -9,3 +9,5 @@
 .env
 dist/
 .venv/
+# job-alerts' memory of the jobs it sent (on GitHub, it's in the Actions cache)
+/.job-alerts/

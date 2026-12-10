@@ -185,7 +185,8 @@ exclude_company = ["Some Agency"]
 - [x] **4.5 Lint the workflow** with `actionlint`, if it's available.
 
   Done in `.github/workflows/job-alerts.yml`. Details:
-  - Action versions are the current majors: `actions/checkout@v7`, `astral-sh/setup-uv@v10` and `actions/cache@v6`.
+  - Action versions are the current majors: `actions/checkout@v7` and `actions/cache@v6`. `astral-sh/setup-uv` is pinned
+    to `v10.4.2`: it has no major-version tags after v7, and `@v10` failed the first run on GitHub.
     Python 3.12 is pinned.
   - The run is `uv run --locked --no-default-groups --package job-finder-alerts job-alerts`. That installs only the
     library and the alerts package, as locked in `uv.lock` (checked: no UI or dev tools).
@@ -198,11 +199,19 @@ day of repeats within the `hours_old` window.
 
 ## Phase 5: docs and checks
 
-- [ ] **5.1 README:** add a "Daily job alerts" section with the setup steps below. Add the local state file to
+- [x] **5.1 README:** add a "Daily job alerts" section with the setup steps below. Add the local state file to
   `.gitignore`.
-- [ ] **5.2 Checks:** `uv run ruff check`, `ruff format --check`, `mypy` and `pytest`, all passing.
+
+  Done: the section covers setup, how it works and local use, and `/.job-alerts/` is ignored. The Development
+  commands now lint and type-check everything, and the Python example is formatted, as ruff 0.16 also checks it.
+- [x] **5.2 Checks:** `uv run ruff check`, `ruff format --check`, `mypy` and `pytest`, all passing.
+
+  Done: all pass, with 130 tests.
 - [ ] **5.3 Live check on this machine:** `uv run job-alerts --dry-run` with one small search (`max_jobs = 3`):
   real summaries and links, and no 429s.
+
+  Changed: the LLM keys are only in GitHub's secrets, so this runs as a dry run of the workflow on GitHub instead.
+  The first attempt failed at setup (`setup-uv@v10` doesn't exist; fixed). It waits for that fix to be pushed.
 - [ ] **5.4 One real send** to your Telegram, once you've given a bot token and chat ID.
 
 ## What you do (one-time setup)
