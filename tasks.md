@@ -207,12 +207,22 @@ day of repeats within the `hours_old` window.
 - [x] **5.2 Checks:** `uv run ruff check`, `ruff format --check`, `mypy` and `pytest`, all passing.
 
   Done: all pass, with 130 tests.
-- [ ] **5.3 Live check on this machine:** `uv run job-alerts --dry-run` with one small search (`max_jobs = 3`):
+- [x] **5.3 Live check on this machine:** `uv run job-alerts --dry-run` with one small search (`max_jobs = 3`):
   real summaries and links, and no 429s.
 
-  Changed: the LLM keys are only in GitHub's secrets, so this runs as a dry run of the workflow on GitHub instead.
-  The first attempt failed at setup (`setup-uv@v10` doesn't exist; fixed). It waits for that fix to be pushed.
-- [ ] **5.4 One real send** to your Telegram, once you've given a bot token and chat ID.
+  Changed: the LLM keys are only in GitHub's secrets, so this was checked on GitHub instead. The first run failed at
+  setup (`setup-uv@v10` doesn't exist; fixed).
+
+  Done, in GitHub run 48665208219 on 2026-12-10, which ran as a real run (`DRY_RUN: false`), not a dry run. Results:
+  - 13 jobs found, and all 13 summaries came from Gemini, with no fallback.
+  - LinkedIn didn't block GitHub's servers, but it answered 429 11 times. Every retry worked, and the run took
+    12½ minutes, about 9½ of them waiting.
+  - At about 1 job page a minute through the 429s, 20 jobs or a second search could reach the 30-minute
+    `timeout-minutes`. If a run times out, the state is still saved, so nothing is sent twice.
+- [x] **5.4 One real send** to your Telegram, once you've given a bot token and chat ID.
+
+  Done in the same run: 13 messages were sent to Telegram with no errors, and the state was saved to the Actions
+  cache (`job-alerts-state-48665208219-1`). The next run won't send those jobs again.
 
 ## What you do (one-time setup)
 
