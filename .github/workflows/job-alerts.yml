@@ -1,7 +1,5 @@
 name: Job alerts
 
-# Each day, search for the jobs in alerts.toml and send the new ones to Telegram, one message per job.
-
 on:
   schedule:
     # Every day at 11:07 UTC
