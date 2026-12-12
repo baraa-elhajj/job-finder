@@ -1,3 +1,4 @@
+# Each day, search for the jobs in alerts.toml and send the new ones to Telegram, one message per job.
 name: Job alerts
 
 on:
