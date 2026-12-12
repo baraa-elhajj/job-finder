@@ -6,9 +6,8 @@ import logging
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Any, Protocol
 
-from job_finder.util import Session
+from job_finder_alerts.client import Client, session
 from job_finder_alerts.config import LLM
 
 log = logging.getLogger(__name__)
@@ -29,27 +28,6 @@ MAX_INPUT = 8000
 MAX_SUMMARY = 1200
 EXCERPT = 500
 """Characters of description shown when no model answers."""
-
-
-class Response(Protocol):
-    @property
-    def status_code(self) -> int: ...
-    @property
-    def text(self) -> str: ...
-    def json(self) -> Any: ...  # noqa: ANN401
-
-
-class Client(Protocol):
-    """What the summarizer and Telegram need of an HTTP session."""
-
-    def post(
-        self,
-        url: str,
-        *,
-        json: dict[str, Any] = ...,
-        headers: dict[str, str] = ...,
-        timeout: float = ...,
-    ) -> Response: ...
 
 
 @dataclass
@@ -90,7 +68,7 @@ class Summary:
 @dataclass
 class Summarizer:
     providers: list[Provider]
-    client: Client = field(default_factory=lambda: Session(impersonate=None))
+    client: Client = field(default_factory=session)
     pause: float = 4.0
     """Seconds between two calls to one provider: Gemini's free tier allows ~15 a minute."""
     last_call: dict[str, float] = field(default_factory=dict)

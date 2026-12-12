@@ -7,8 +7,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from job_finder.util import Session
-from job_finder_alerts.summarize import Client
+from job_finder_alerts.client import Client, session
 
 log = logging.getLogger(__name__)
 
@@ -24,7 +23,7 @@ class TelegramError(Exception):
 class Telegram:
     token: str
     chat_id: str = ""
-    client: Client = field(default_factory=lambda: Session(impersonate=None))
+    client: Client = field(default_factory=session)
     pause: float = 1.0
     """Seconds between messages: Telegram allows about one a second in a chat."""
     retries: int = 3

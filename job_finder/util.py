@@ -113,11 +113,13 @@ def plain_converter(description_html: str | None) -> str | None:
     return re.sub(r"\s+", " ", soup.get_text(separator=" ")).strip()
 
 
+EMAIL = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
+
+
 def extract_emails_from_text(text: str | None) -> list[str] | None:
     if not text:
         return None
-    email_regex = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
-    return list(dict.fromkeys(email_regex.findall(text)))
+    return list(dict.fromkeys(EMAIL.findall(text)))
 
 
 def description_fields(
