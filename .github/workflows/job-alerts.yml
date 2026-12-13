@@ -3,8 +3,8 @@ name: Job alerts
 
 on:
   schedule:
-    # Every day at 11:07 UTC
-    - cron: "7 11 * * *"
+    # Every day at 15:41 UTC
+    - cron: "41 15 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
