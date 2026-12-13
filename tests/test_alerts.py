@@ -15,7 +15,14 @@ from job_finder.linkedin import LinkedIn
 from job_finder.model import CompensationInterval, JobPost, Location
 from job_finder_alerts.__main__ import main
 from job_finder_alerts.config import LLM, Config, Search, load
-from job_finder_alerts.message import error_message, job_message, pay, place
+from job_finder_alerts.message import (
+    Tally,
+    digest_message,
+    error_message,
+    job_message,
+    pay,
+    place,
+)
 from job_finder_alerts.run import run
 from job_finder_alerts.state import State
 from job_finder_alerts.summarize import (
@@ -303,6 +310,17 @@ def test_job_message_fits_telegram() -> None:
     assert "&amp;&amp;" in text and not text.split("\n")[-2].endswith("&amp")
 
 
+def test_digest_message_totals_every_search() -> None:
+    assert digest_message(
+        [Tally("a", found=12, new=3), Tally("b", failed=True), Tally("c", 4, 2, 1)]
+    ) == (
+        "📋 <b>16 jobs found, 5 new</b>\n"
+        "#a: 12 found, 3 new\n"
+        "#b: 0 found, 0 new · ⚠️ search failed\n"
+        "#c: 4 found, 2 new, 1 not sent"
+    )
+
+
 def test_error_message() -> None:
     assert error_message("a", "LinkedIn", "status <429>") == (
         "⚠️ <b>LinkedIn search failed</b>\nstatus &lt;429&gt;\n#a"
@@ -379,6 +397,16 @@ class Outbox:
             raise TelegramError("sendMessage: Bad Request")
         self.messages.append((html, button))
 
+    @property
+    def jobs(self) -> list[tuple[str, tuple[str, str] | None]]:
+        """The job messages: the ones with a button."""
+        return [m for m in self.messages if m[1]]
+
+    @property
+    def digest(self) -> str:
+        """The run's last message."""
+        return self.messages[-1][0]
+
 
 @pytest.fixture
 def job_pages(monkeypatch: pytest.MonkeyPatch) -> list[str]:
@@ -416,12 +444,13 @@ def test_run_sends_new_jobs_newest_first(
         config(max_jobs=5, exclude_title=["senior"]), state, summarizer(), outbox
     )
 
-    assert [button for _, button in outbox.messages] == [
+    assert [button for _, button in outbox.jobs] == [
         ("Open on LinkedIn", "https://www.linkedin.com/jobs/view/2"),
         ("Open on LinkedIn", "https://www.linkedin.com/jobs/view/1"),
     ]
     assert job_pages == ["li-2", "li-1"]  # only the jobs sent
-    assert "Python Developer 2" in outbox.messages[0][0]
+    assert "Python Developer 2" in outbox.jobs[0][0]
+    assert outbox.digest == "📋 <b>4 jobs found, 2 new</b>\n#py: 4 found, 2 new"
     assert {"li-1", "li-2", "li-4"} == set(state.sent)
     # the search asked for cards only: job pages come after filtering
     assert not plan.inputs[0].fetch_description
@@ -435,8 +464,8 @@ def test_run_caps_jobs_and_sends_each_once(
     first, second = Outbox(), Outbox()
     run(config(max_jobs=2), state, summarizer(), first)
     run(config(max_jobs=2), state, summarizer(), second)
-    assert ["view/1", "view/2"] == [m[1][1][-6:] for m in first.messages]  # type: ignore[index]
-    assert ["view/3", "view/4"] == [m[1][1][-6:] for m in second.messages]  # type: ignore[index]
+    assert ["view/1", "view/2"] == [m[1][1][-6:] for m in first.jobs]  # type: ignore[index]
+    assert ["view/3", "view/4"] == [m[1][1][-6:] for m in second.jobs]  # type: ignore[index]
 
 
 def test_dry_run_remembers_nothing(
@@ -446,7 +475,8 @@ def test_dry_run_remembers_nothing(
     state = State(tmp_path / "sent.json")
     outbox = Outbox()
     run(config(), state, summarizer(), outbox, remember=False)
-    assert len(outbox.messages) == 1
+    assert len(outbox.jobs) == 1
+    assert outbox.digest == "📋 <b>1 job found, 1 new</b>\n#py: 1 found, 1 new"
     assert len(state) == 0 and not (tmp_path / "sent.json").exists()
 
 
@@ -460,7 +490,8 @@ def test_failed_search_is_reported_and_its_jobs_still_sent(
         "⚠️ <b>LinkedIn search failed</b>\nresponse status code 429\n#py",
         None,
     )
-    assert len(outbox.messages) == 2
+    assert len(outbox.jobs) == 1
+    assert outbox.digest.endswith("#py: 1 found, 1 new · ⚠️ search failed")
 
 
 def test_unsent_job_is_not_remembered(
@@ -471,6 +502,29 @@ def test_unsent_job_is_not_remembered(
     outbox = Outbox(fail_on="Developer 1")
     assert not run(config(), state, summarizer(), outbox)
     assert set(state.sent) == {"li-2"}
+    assert outbox.digest.endswith("#py: 2 found, 2 new, 1 not sent")
+
+
+def test_digest_is_sent_when_nothing_is_new(
+    tmp_path: Path, boards: Boards, job_pages: list[str]
+) -> None:
+    boards("linkedin", jobs=[li_job(1)])
+    state = State(tmp_path / "s.json")
+    state.add("li-1")
+    outbox = Outbox()
+    assert run(config(), state, summarizer(), outbox)
+    assert outbox.messages == [
+        ("📋 <b>1 job found, 0 new</b>\n#py: 1 found, 0 new", None)
+    ]
+
+
+def test_unsent_digest_fails_the_run(
+    tmp_path: Path, boards: Boards, job_pages: list[str]
+) -> None:
+    boards("linkedin", jobs=[li_job(1)])
+    outbox = Outbox(fail_on="📋")
+    assert not run(config(), State(tmp_path / "s.json"), summarizer(), outbox)
+    assert len(outbox.jobs) == 1
 
 
 def test_a_job_in_two_searches_is_sent_once(
@@ -480,7 +534,8 @@ def test_a_job_in_two_searches_is_sent_once(
     outbox = Outbox()
     two = Config(search=[Search(name="a"), Search(name="b")])
     run(two, State(tmp_path / "s.json"), summarizer(), outbox, remember=False)
-    assert len(outbox.messages) == 1
+    assert len(outbox.jobs) == 1
+    assert outbox.digest.endswith("#a: 1 found, 1 new\n#b: 1 found, 0 new")
 
 
 # the command
@@ -502,6 +557,7 @@ def test_main_dry_run_prints_messages(
     out = capsys.readouterr().out
     assert "<b>Python Developer 1</b>" in out
     assert "[ Open on LinkedIn ] https://www.linkedin.com/jobs/view/1" in out
+    assert out.endswith("📋 <b>1 job found, 1 new</b>\n#py: 1 found, 1 new\n")
     assert not state.exists()
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from html import escape
 
 from job_finder.model import JobPost
@@ -65,3 +66,33 @@ def job_message(job: JobPost, summary: str, search: str) -> str:
 
 def error_message(search: str, board: str, error: str) -> str:
     return f"⚠️ <b>{escape(board)} search failed</b>\n{escape(error)}\n#{escape(search)}"
+
+
+@dataclass
+class Tally:
+    """What one search did, for the digest."""
+
+    search: str
+    found: int = 0
+    """Every job the search returned, before leaving out the excluded and the sent."""
+    new: int = 0
+    """The jobs to send: new, not excluded, at most max_jobs."""
+    unsent: int = 0
+    """New jobs whose message couldn't be sent."""
+    failed: bool = False
+    """The search reported an error (its jobs, if any, are still counted)."""
+
+
+def digest_message(tallies: list[Tally]) -> str:
+    """The run's last message: how many jobs each search found and how many were new."""
+    found = sum(t.found for t in tallies)
+    new = sum(t.new for t in tallies)
+    lines = [f"📋 <b>{found} job{'s' * (found != 1)} found, {new} new</b>"]
+    for t in tallies:
+        line = f"#{escape(t.search)}: {t.found} found, {t.new} new"
+        if t.unsent:
+            line += f", {t.unsent} not sent"
+        if t.failed:
+            line += " · ⚠️ search failed"
+        lines.append(line)
+    return "\n".join(lines)

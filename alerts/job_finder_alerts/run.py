@@ -11,7 +11,7 @@ from job_finder.boards import BOARDS
 from job_finder.model import JobPost, Scraper
 from job_finder.search import newest_first, scrape_board
 from job_finder_alerts.config import Config, Search
-from job_finder_alerts.message import error_message, job_message
+from job_finder_alerts.message import Tally, digest_message, error_message, job_message
 from job_finder_alerts.state import State
 from job_finder_alerts.summarize import Summarizer
 from job_finder_alerts.telegram import TelegramError
@@ -37,16 +37,24 @@ def run(
     proxies: list[str] | None = None,
     remember: bool = True,
 ) -> bool:
-    """Send every search's new jobs; True when every search and message worked.
+    """Send every search's new jobs, then a digest; True when every search and message worked.
 
     remember: record sent jobs in the state (off for a dry run)
     """
-    ok = True
     seen: set[str] = set()
+    tallies: list[Tally] = []
     for number, search in enumerate(config.search):
         if number:
             time.sleep(random.uniform(*BETWEEN_SEARCHES))
-        ok &= run_search(search, state, summarizer, send, proxies, remember, seen)
+        tallies.append(
+            run_search(search, state, summarizer, send, proxies, remember, seen)
+        )
+    ok = not any(t.failed or t.unsent for t in tallies)
+    try:
+        send(digest_message(tallies), None)
+    except TelegramError as e:
+        ok = False
+        log.error(f"couldn't send the digest: {e}")
     return ok
 
 
@@ -58,7 +66,8 @@ def run_search(
     proxies: list[str] | None,
     remember: bool,
     seen: set[str],
-) -> bool:
+) -> Tally:
+    """Send one search's new jobs; what it found and sent."""
     board = BOARDS[search.site]
     # Boards that fetch job pages separately do it only for the jobs kept below.
     later = board.add_details is not Scraper.add_details
@@ -67,9 +76,9 @@ def run_search(
     )
     log.info(f"{search.name}: searching {board.label}")
     scraper, jobs = scrape_board(search.site, scraper_input)
-    ok = True
+    tally = Tally(search.name, found=len(jobs))
     if scraper.error:
-        ok = False
+        tally.failed = True
         log.error(f"{search.name}: {scraper.error}")
         try:
             send(error_message(search.name, board.label, scraper.error), None)
@@ -83,6 +92,7 @@ def run_search(
         and key(job) not in seen
         and not search.excludes(job.title, job.company)
     ][: search.max_jobs]
+    tally.new = len(new)
     log.info(
         f"{search.name}: {len(jobs)} found, {len(new)} new to send"
         f" (at most {search.max_jobs})"
@@ -101,11 +111,11 @@ def run_search(
                 (f"Open on {board.label}", job.job_url),
             )
         except TelegramError as e:
-            ok = False
+            tally.unsent += 1
             log.error(f"{search.name}: couldn't send {job.job_url}: {e}")
             continue
         seen.add(key(job))
         if remember:
             state.add(key(job))
         log.info(f"{search.name}: sent {job.title!r} (summary: {summary.source})")
-    return ok
+    return tally
