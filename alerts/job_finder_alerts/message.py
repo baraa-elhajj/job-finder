@@ -40,13 +40,13 @@ def place(job: JobPost) -> str | None:
 def job_message(job: JobPost, summary: str, search: str) -> str:
     """Title, company, place and date, pay when known, the summary, and #search."""
     facts = [
-        job.company,
-        place(job),
-        f"posted {job.date_posted.isoformat()}" if job.date_posted else None,
+        f"🏢 {job.company}" if job.company else None,
+        f"📍 {where}" if (where := place(job)) else None,
+        f"📅 posted {job.date_posted.isoformat()}" if job.date_posted else None,
     ]
-    head = [f"<b>{escape(job.title)}</b>", escape(" · ".join(filter(None, facts)))]
+    head = [f"💼 <b>{escape(job.title)}</b>", escape(" · ".join(filter(None, facts)))]
     if salary := pay(job):
-        head.append(escape(salary))
+        head.append(escape(f"💰 {salary}"))
     tail = f"#{search}"
     room = MAX_LENGTH - len("\n".join(head)) - len(tail) - 2
     body = escape(summary)
@@ -84,15 +84,17 @@ class Tally:
 
 
 def digest_message(tallies: list[Tally]) -> str:
-    """The run's last message: how many jobs each search found and how many were new."""
+    """The run's last message, one line: how many jobs the searches found and how many were new.
+
+    It also says how many messages couldn't be sent and how many searches failed, when any did.
+    """
     found = sum(t.found for t in tallies)
     new = sum(t.new for t in tallies)
-    lines = [f"📋 <b>{found} job{'s' * (found != 1)} found, {new} new</b>"]
-    for t in tallies:
-        line = f"#{escape(t.search)}: {t.found} found, {t.new} new"
-        if t.unsent:
-            line += f", {t.unsent} not sent"
-        if t.failed:
-            line += " · ⚠️ search failed"
-        lines.append(line)
-    return "\n".join(lines)
+    unsent = sum(t.unsent for t in tallies)
+    failed = sum(t.failed for t in tallies)
+    text = f"📋 <b>{found} job{'s' * (found != 1)} found, {new} new</b>"
+    if unsent:
+        text += f" · {unsent} not sent"
+    if failed:
+        text += f" · ⚠️ {failed} search{'es' * (failed != 1)} failed"
+    return text

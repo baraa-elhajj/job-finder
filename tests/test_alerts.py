@@ -282,9 +282,9 @@ def test_job_message_escapes_and_shows_pay() -> None:
     )
     text = job_message(job, "• Uses <templates> & more", "python_berlin")
     assert text == (
-        "<b>C++ &lt;Dev&gt; &amp; Co</b>\n"
-        "Acme · Berlin, Germany · posted 2026-12-09\n"
-        "EUR 60,000–75,000/yr\n"
+        "💼 <b>C++ &lt;Dev&gt; &amp; Co</b>\n"
+        "🏢 Acme · 📍 Berlin, Germany · 📅 posted 2026-12-09\n"
+        "💰 EUR 60,000–75,000/yr\n"
         "• Uses &lt;templates&gt; &amp; more\n"
         "#python_berlin"
     )
@@ -311,13 +311,14 @@ def test_job_message_fits_telegram() -> None:
 
 
 def test_digest_message_totals_every_search() -> None:
-    assert digest_message(
-        [Tally("a", found=12, new=3), Tally("b", failed=True), Tally("c", 4, 2, 1)]
-    ) == (
-        "📋 <b>16 jobs found, 5 new</b>\n"
-        "#a: 12 found, 3 new\n"
-        "#b: 0 found, 0 new · ⚠️ search failed\n"
-        "#c: 4 found, 2 new, 1 not sent"
+    assert (
+        digest_message(
+            [Tally("a", found=12, new=3), Tally("b", failed=True), Tally("c", 4, 2, 1)]
+        )
+        == "📋 <b>16 jobs found, 5 new</b> · 1 not sent · ⚠️ 1 search failed"
+    )
+    assert digest_message([Tally("a", failed=True), Tally("b", failed=True)]) == (
+        "📋 <b>0 jobs found, 0 new</b> · ⚠️ 2 searches failed"
     )
 
 
@@ -450,7 +451,7 @@ def test_run_sends_new_jobs_newest_first(
     ]
     assert job_pages == ["li-2", "li-1"]  # only the jobs sent
     assert "Python Developer 2" in outbox.jobs[0][0]
-    assert outbox.digest == "📋 <b>4 jobs found, 2 new</b>\n#py: 4 found, 2 new"
+    assert outbox.digest == "📋 <b>4 jobs found, 2 new</b>"
     assert {"li-1", "li-2", "li-4"} == set(state.sent)
     # the search asked for cards only: job pages come after filtering
     assert not plan.inputs[0].fetch_description
@@ -476,7 +477,7 @@ def test_dry_run_remembers_nothing(
     outbox = Outbox()
     run(config(), state, summarizer(), outbox, remember=False)
     assert len(outbox.jobs) == 1
-    assert outbox.digest == "📋 <b>1 job found, 1 new</b>\n#py: 1 found, 1 new"
+    assert outbox.digest == "📋 <b>1 job found, 1 new</b>"
     assert len(state) == 0 and not (tmp_path / "sent.json").exists()
 
 
@@ -491,7 +492,7 @@ def test_failed_search_is_reported_and_its_jobs_still_sent(
         None,
     )
     assert len(outbox.jobs) == 1
-    assert outbox.digest.endswith("#py: 1 found, 1 new · ⚠️ search failed")
+    assert outbox.digest == "📋 <b>1 job found, 1 new</b> · ⚠️ 1 search failed"
 
 
 def test_unsent_job_is_not_remembered(
@@ -502,7 +503,7 @@ def test_unsent_job_is_not_remembered(
     outbox = Outbox(fail_on="Developer 1")
     assert not run(config(), state, summarizer(), outbox)
     assert set(state.sent) == {"li-2"}
-    assert outbox.digest.endswith("#py: 2 found, 2 new, 1 not sent")
+    assert outbox.digest == "📋 <b>2 jobs found, 2 new</b> · 1 not sent"
 
 
 def test_digest_is_sent_when_nothing_is_new(
@@ -513,9 +514,7 @@ def test_digest_is_sent_when_nothing_is_new(
     state.add("li-1")
     outbox = Outbox()
     assert run(config(), state, summarizer(), outbox)
-    assert outbox.messages == [
-        ("📋 <b>1 job found, 0 new</b>\n#py: 1 found, 0 new", None)
-    ]
+    assert outbox.messages == [("📋 <b>1 job found, 0 new</b>", None)]
 
 
 def test_unsent_digest_fails_the_run(
@@ -535,7 +534,7 @@ def test_a_job_in_two_searches_is_sent_once(
     two = Config(search=[Search(name="a"), Search(name="b")])
     run(two, State(tmp_path / "s.json"), summarizer(), outbox, remember=False)
     assert len(outbox.jobs) == 1
-    assert outbox.digest.endswith("#a: 1 found, 1 new\n#b: 1 found, 0 new")
+    assert outbox.digest == "📋 <b>2 jobs found, 1 new</b>"
 
 
 # the command
@@ -557,7 +556,7 @@ def test_main_dry_run_prints_messages(
     out = capsys.readouterr().out
     assert "<b>Python Developer 1</b>" in out
     assert "[ Open on LinkedIn ] https://www.linkedin.com/jobs/view/1" in out
-    assert out.endswith("📋 <b>1 job found, 1 new</b>\n#py: 1 found, 1 new\n")
+    assert out.endswith("📋 <b>1 job found, 1 new</b>\n")
     assert not state.exists()
 
 

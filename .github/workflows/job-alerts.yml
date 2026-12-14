@@ -3,8 +3,8 @@ name: Job alerts
 
 on:
   schedule:
-    # Every day at 15:41 UTC
-    - cron: "18 15 * * *"
+    # Every day at 15:18 UTC
+    - cron: "20 15 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -40,6 +40,13 @@ jobs:
           path: .job-alerts
           key: job-alerts-state-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: job-alerts-state-
+
+      # GitHub doesn't record which cron started a scheduled run: print it, with the time it really started.
+      - name: Show the schedule that started the run
+        if: github.event_name == 'schedule'
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+        run: echo "Started by the cron \"$SCHEDULE\" at $(date -u '+%Y-%m-%d %H:%M:%S') UTC"
 
       - name: Search and send
         env:
