@@ -27,11 +27,11 @@ cd ui/web && npm run dev            # page on 5173, reloads as you edit
 
 ## What it does
 
-- **Search** with every option `job-finder` takes. The common ones sit under the search line; distance, country, offset, easy apply, LinkedIn company ids, fetching descriptions, description format, yearly pay, proxies, CA certificate and user agent are under *More options*.
+- **Search** with every option the scraper takes. The common ones sit under the search line; distance, country, offset, easy apply, LinkedIn company ids, fetching descriptions, description format, yearly pay, proxies, CA certificate and user agent are under *More options*.
 - **Board by board**: each board runs on its own and its jobs appear as soon as it answers. The bar above the results shows what each board found, which boards were blocked and which ignored an option.
 - **Sort and filter** the jobs by title, company, place, pay, date or board; filter by words, board, remote only and pay given.
 - **Read a job** in the side panel: its description, pay and where it came from, company details and links.
-- **Export** the jobs you see as `.csv`, `.json` or `.jsonl`, written by the same code as `job-finder -o`.
+- **Export** the jobs you see as `.csv`, `.json` or `.jsonl`.
 - **Recent searches** are kept in your browser so you can run one again.
 
 ## API

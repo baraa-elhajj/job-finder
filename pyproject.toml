@@ -5,10 +5,9 @@ description = "job-finder: job scraper for LinkedIn, Indeed, Glassdoor, Bayt, SE
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ email = "baraa.w.hajj@gmail.com" }]
-keywords = ["bayt", "cli", "glassdoor", "hacker-news", "indeed", "jobs-scraper", "jobsdb", "jobstreet", "linkedin", "seek"]
+keywords = ["bayt", "glassdoor", "hacker-news", "indeed", "jobs-scraper", "jobsdb", "jobstreet", "linkedin", "seek"]
 classifiers = [
   "Development Status :: 5 - Production/Stable",
-  "Environment :: Console",
   "Intended Audience :: Developers",
   "Intended Audience :: End Users/Desktop",
   "Operating System :: OS Independent",
@@ -30,9 +29,6 @@ dependencies = [
   "pandas>=2.1.2",
   "pydantic>=2.3.0",
 ]
-
-[project.scripts]
-job-finder = "job_finder.cli:main"
 
 [dependency-groups]
 dev = [

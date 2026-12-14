@@ -1,12 +1,12 @@
 from __future__ import annotations
 
+import io
 import json
-from pathlib import Path
 
 import pandas as pd
 import pytest
 
-from job_finder.records import FIELDS, records, save, save_path
+from job_finder.records import FIELDS, dump, records
 
 
 @pytest.fixture
@@ -32,24 +32,18 @@ def test_records_leave_out_missing_fields(jobs: pd.DataFrame) -> None:
     ]
 
 
-def test_save_jsonl_and_json(jobs: pd.DataFrame, tmp_path: Path) -> None:
-    save(jobs, str(tmp_path / "out" / "jobs.jsonl"))
-    lines = (tmp_path / "out" / "jobs.jsonl").read_text(encoding="utf-8").splitlines()
+def test_dump_jsonl_and_json(jobs: pd.DataFrame) -> None:
+    lines = dump(jobs, "jsonl").splitlines()
     assert [json.loads(line)["title"] for line in lines] == ["Engineer", "Ingénieur"]
-
-    save(jobs, str(tmp_path / "jobs.json"))
-    saved = json.loads((tmp_path / "jobs.json").read_text(encoding="utf-8"))
-    assert saved == records(jobs, FIELDS)
+    assert json.loads(dump(jobs, "json")) == records(jobs, FIELDS)
 
 
-def test_save_csv(jobs: pd.DataFrame, tmp_path: Path) -> None:
-    save(jobs, str(tmp_path / "jobs.CSV"))
-    read = pd.read_csv(tmp_path / "jobs.CSV")
+def test_dump_csv(jobs: pd.DataFrame) -> None:
+    read = pd.read_csv(io.StringIO(dump(jobs, "csv")))
     assert list(read.columns) == FIELDS
     assert list(read["title"]) == ["Engineer", "Ingénieur"]
 
 
-def test_save_path_needs_a_known_extension() -> None:
-    assert save_path("a/jobs.jsonl") == "a/jobs.jsonl"
-    with pytest.raises(ValueError, match="use .csv, .json or .jsonl"):
-        save_path("jobs.txt")
+def test_dump_needs_a_known_format(jobs: pd.DataFrame) -> None:
+    with pytest.raises(ValueError, match="use csv, json or jsonl"):
+        dump(jobs, "txt")
